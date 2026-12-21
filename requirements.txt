@@ -1,0 +1,9 @@
+torch
+numpy
+datasets
+huggingface-hub
+safetensors
+transformers>=5.12,<5.16
+vllm>=0.25,<0.26
+olmicro-transformers-plugin @ git+https://github.com/allenai/olmicro.git@7bb974d2687be22a6d3b8f43d82e1c66dab600b9#subdirectory=plugins/transformers_plugin
+olmicro-vllm-plugin @ git+https://github.com/allenai/olmicro.git@7bb974d2687be22a6d3b8f43d82e1c66dab600b9#subdirectory=plugins/vllm_plugin
