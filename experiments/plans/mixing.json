@@ -1,0 +1,11 @@
+{
+ "frozen_utc": "2026-12-23T01:03:54.166Z",
+ "question": "Can a whole-checkpoint mix with less earlier weight match the selected edits on math and long inputs?",
+ "mixes": "10, 25, 40% earlier weight at 1.4B and 2.7B; all tensors; final config; 50:50 at 1.4B rerun on A100",
+ "rescored_on_A100": "1.4B final, earlier, A-E on GSM8K and TabMWP",
+ "tests": "GSM8K 1,319; frozen TabMWP 1,000; same 8 long-input blocks",
+ "primary": "mean of five selected edits minus each mix: GSM8K, TabMWP, and math-text passkeys and tracking at 32k and 62k, within device",
+ "reading": "A mix that is no worse than the edits on math and long inputs undercuts the practical case for selecting units; report it as such.",
+ "stats": "10,000 paired item resamples, seed 2026, 95% percentile, unadjusted",
+ "rules": "Report every ratio. No added ratios for effect."
+}

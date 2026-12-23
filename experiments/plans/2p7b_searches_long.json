@@ -1,0 +1,40 @@
+{
+ "frozen_utc": "2026-12-22T23:18:19.418Z",
+ "questions": [
+  "Does the 2.7B selected-versus-random gain hold over five searches?",
+  "Do edited 2.7B models keep long-input ability?",
+  "Does the passkey penalty again help passkeys and lower tracking?"
+ ],
+ "searches": {
+  "C": [
+   19,
+   60
+  ],
+  "D": [
+   83,
+   90
+  ],
+  "E": [
+   137,
+   120
+  ],
+  "noA": [
+   42,
+   0,
+   "guard 0"
+  ],
+  "noB": [
+   7,
+   30,
+   "guard 0"
+  ],
+  "format": "seed, first GSM8K training index; same as 1.4B",
+  "repA": "repeat of the first search; gate only (>=90% of units shared), not scored"
+ },
+ "math": "C D E noA noB average on GSM8K (1,319) and the frozen 1,000 TabMWP questions",
+ "long": "final, s2, A, B, C, D, E, noA, noB, average, matched random 201 and 202; same 8 blocks of 100 prompts as 1.4B, prompt hashes checked",
+ "primary_math": "mean of five searches minus mean of existing matched random edits (10 on GSM8K, 4 on TabMWP)",
+ "primary_long": "penalty effect = mean(A,B) minus mean(noA,noB) on math-text passkeys and tracking at 32k and 62k; five edits minus final for retention",
+ "stats": "10,000 paired item resamples, seed 2026, percentile 95% intervals, no multiplicity adjustment",
+ "rules": "Report every condition whatever the result; no extra seeds or reruns for effect."
+}

@@ -1,6 +1,39 @@
 # Olmicro Capability Restoration
-Last updated: 2026-12-21
+Last updated: 2026-12-23
 
+Code, results and paper for **Benchmark Recovery after Continued Training: Selective Weight Restoration in Olmicro** ([PDF](paper/olmicro.pdf)).
+
+Training Olmicro for longer inputs was followed by a drop in math accuracy. We copy a fifth of the feed-forward units in the first four layers back from an earlier checkpoint, and measure which answers return, which are lost, and what happens to long-input tasks.
+
+## Check the paper's numbers
+
+No GPU or model download is needed:
+
+```bash
+uv run --no-project --with numpy python reproduce.py
+```
+
+This recomputes the tables, question groups and most intervals from the per-question results, and exits with an error if any differs from the paper.
+
+## What is here
+
+| Path | Contents |
+|---|---|
+| `paper/` | PDF, LaTeX source and figures |
+| `results/` | Per-question scores, extracted answers and copied-unit lists |
+| `reproduce.py` | Recomputes the paper's numbers from `results/` |
+| `experiments/` | Scripts and frozen plans for the matched-control, transfer, 2.7B and mixing runs |
+| Top-level scripts | The original 1.4B experiments, described below |
+
+**Names.** `earlier` is the end of Stage 2 and `final` is the released model. `A`–`E` are the five selected edits; `no_penalty_A` and `no_penalty_B` repeat A and B without the retrieval penalty. `random_*` are matched random edits, except `random_unmatched` in the SVAMP and arithmetic files. `mix_25` gives the earlier checkpoint a 25% share of every weight. `l4` and `a100` name the GPU: compare scores only within one file.
+
+**Result format.** In the math files, `correct` is a string of 0s and 1s in the order of `question_ids`. `explicit` marks answers stated with "The answer is". Long-input files hold one score per prompt, with prompt hashes. In `units_*.json`, each layer lists the units copied from the earlier checkpoint.
+
+**Not included.** Full generated text, model weights and benchmark questions. TabMWP questions can be rebuilt from [PromptPG](https://github.com/lupantech/PromptPG) with the selection rule in `experiments/freeze.py`.
+
+**About `experiments/`.** These are the scripts as run, kept as a record. They expect our directory layout and some intermediate files, so they need path changes to run elsewhere. They have not been tested from a fresh clone. The 2.7B searches also need `flash-linear-attention==0.6.1` and `fla-core==0.6.1`.
+
+# Original 1.4B experiments
 Experiments investigating whether mathematical performance lost
 during long-context training can be recovered by selectively
 restoring weights from an earlier checkpoint.
@@ -160,19 +193,11 @@ HellaSwag.
 
 ## Reproducibility
 
-This repository contains the original 1.4B experimental
-implementation. It does not include the subsequent 2.7B
-replication, matched multi-seed controls, restoration curves
-or all transfer experiments.
+The top-level scripts are the original 1.4B implementation. Later runs are in `experiments/`.
 
-The dependency specification is not a frozen snapshot of the
-original training environment. Exact numerical reproduction
-may depend on model revisions, inference settings and library
-versions.
+The dependency list is not a frozen snapshot of the training environment. Repeating a search does not select exactly the same units: a repeat of the first 2.7B search shared 95% of them. The exact lists used in the paper are in `results/`.
 
-The experiments are exploratory. GSM8K test results informed
-the choice of layers investigated.
-
+GSM8K test results informed the choice of layers. TabMWP was scored after the original edits were fixed.
 ## References
 
 - [Olmicro](https://github.com/allenai/olmicro)

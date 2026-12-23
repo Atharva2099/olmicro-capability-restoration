@@ -1,0 +1,261 @@
+\documentclass[12pt,letterpaper]{article}
+\usepackage[margin=1in,top=1in,bottom=1in]{geometry}
+\usepackage{amsmath,booktabs,graphicx,microtype,xcolor}
+\usepackage{titlesec,caption,needspace}
+\usepackage[T1]{fontenc}
+\usepackage{fancyhdr,colortbl}
+\usepackage[type1]{XCharter}
+\usepackage[charter]{newtxmath}
+\definecolor{linkink}{HTML}{006780}
+\definecolor{ink}{HTML}{007D99}
+\definecolor{signal}{HTML}{F04438}
+\definecolor{beam}{HTML}{00A6C8}
+\definecolor{paper}{HTML}{F5EBD7}
+\definecolor{panel}{HTML}{EDE3CF}
+\definecolor{type}{HTML}{222222}
+\definecolor{axis}{HTML}{595650}
+\definecolor{guide}{HTML}{777168}
+\newcommand{\rails}[1]{\leavevmode\vbox{\offinterlineskip\hbox{\color{signal}\rule{#1}{2.2pt}}\kern1.6pt\hbox{\color{beam}\rule{#1}{2.2pt}}}}
+\setlength{\headheight}{20pt}
+\setlength{\headsep}{14pt}
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+
+
+
+\fancyfoot[R]{\small\color{axis}\thepage}
+\fancypagestyle{opening}{\fancyhead[L]{\rails{\textwidth}}\fancyhead[R]{}\fancyfoot[L]{}}
+\newcommand{\inset}[1]{\par\noindent\begingroup\setlength{\fboxsep}{10pt}\colorbox{panel}{\parbox{\dimexpr\linewidth-20pt\relax}{\color{type}#1}}\endgroup\par}
+\usepackage[hyperfootnotes=false,colorlinks=true,urlcolor=linkink,linkcolor=linkink,pdftitle={Benchmark Recovery after Continued Training: Selective Weight Restoration in Olmicro},pdfauthor={Atharva Walawalkar}]{hyperref}
+\titleformat{\section}{\large\bfseries\color{type}}{\bfseries\thesection.}{.65em}{}
+\titlespacing*{\section}{0pt}{15pt plus 2pt minus 2pt}{6pt}
+\captionsetup{font=small,labelfont=bf,skip=7pt,justification=raggedright,singlelinecheck=false}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 1pt minus 1pt}
+\setlength{\intextsep}{12pt}
+\setlength{\textfloatsep}{14pt}
+\setlength{\emergencystretch}{1.5em}
+\widowpenalty=9000 \clubpenalty=9000
+\linespread{1.06}
+\renewcommand{\arraystretch}{1.18}
+\ifdefined\pdfminorversion\pdfminorversion=7\fi
+\AtBeginDocument{\renewcommand{\encodingdefault}{T1}\fontencoding{T1}\selectfont}
+\renewcommand{\topfraction}{.9}\renewcommand{\bottomfraction}{.7}\renewcommand{\textfraction}{.08}\renewcommand{\floatpagefraction}{.85}
+\begin{document}
+\ifdefined\XeTeXversion\special{pdf:minorversion 7}\fi
+\pagecolor{paper}\color{type}\thispagestyle{opening}\arrayrulecolor{guide}
+\begin{center}
+{\fontsize{21}{24}\selectfont\bfseries Benchmark Recovery after Continued Training:\\Selective Weight Restoration in Olmicro\par}
+\vspace{5pt}
+{\large Atharva Walawalkar\par}
+\end{center}
+{\renewcommand{\thefootnote}{}\footnotetext{23 December 2026.}}
+\inset{\textrm{\textbf{Abstract.}} Continued training can improve a language model in one respect while lowering its score on an older benchmark. Can the old score be recovered without giving up the later gains? We study this question in Olmicro, where training for longer inputs was followed by a drop in math accuracy. Starting from the final model, we copy back a fifth of the feed-forward units in its first four layers from an earlier checkpoint, choosing them with 30 worked math examples and three long retrieval prompts. On the GSM8K math benchmark, the chosen units score 8.7 percentage points above random units with matched layers and weight changes in the 1.4-billion-parameter model, and 4.7 points above them in the 2.7-billion-parameter model. The advantage carries over to unseen table questions at both sizes. The edits recover most of the lost accuracy and can still find codes in 32,000-token inputs. None of the four whole-checkpoint mixes we tried matched them on both math and long-input code retrieval. But the recovery is uneven. The edits bring back about two thirds of the problems only the earlier model solved and lose about half of those only the final model solved, far more than random edits lose. A penalty meant to protect long-input skills is no reliable safeguard: in math text it improves code retrieval at 32,000 tokens in the smaller model, lowers it at 62,000 in the larger one, and weakens variable tracking at 62,000 in both. A recovered score should therefore be reported together with which answers returned and which were lost.}
+
+
+\section{Introduction}
+Language models are usually trained in stages. Each stage starts from the weights the previous one left behind and adjusts them toward a new goal, such as handling longer inputs or working in a new domain. The same weights also support what the model could already do, so progress on the new goal can come at the expense of older abilities.
+
+The loss often first appears as a lower benchmark score, and the obvious aim of a repair is to raise that score again. But a benchmark score is only a count. It tells us how many questions a model answered correctly and leaves out which ones. A repaired model might reach its old score by solving the problems it had lost. It might also get there by solving different problems while many of the original losses remain.
+
+We found a clear case of this in Olmicro [1], a family of small language models. An earlier checkpoint, or saved copy of the weights, of the 2.7B model solved 966 of the 1,319 math problems in GSM8K [5]. After further training the score fell. We edited the final model, and it solved 966 again. By the usual measure the repair was complete. Yet each of the two models solved 95 problems that the other missed. Work on model updates calls such losses \emph{negative flips}: questions an old version answered correctly and a new one gets wrong [11, 12].
+
+This paper asks what a repair brings back and what it gives up. We study one form of continued training, context extension, which teaches a model to use longer inputs. Previous work has reported that this kind of training can weaken performance on short text [3]. Olmicro lets us examine the change closely because its developers released checkpoints from before and after the stage that extends the input window to 65,536 tokens. We call these the \emph{earlier} and \emph{final} models.
+
+At 1.4B, the earlier model solved 783 GSM8K problems and the final one solved 655. The net loss of 128 hides a larger exchange: the final model missed 234 problems the earlier one had solved, but solved 106 that the earlier one had missed. Going back to the earlier checkpoint would recover all 234 and give up all 106, along with the ability to handle long inputs that the extra training was meant to provide.
+
+Several lines of work suggest that a partial return might be possible. Researchers have copied parameters between models to locate learned skills [2], grouped neurons for model merging [10] and identified parameters associated with math [9]. Others mix the weights of an old and a new model to keep the strengths of both [12, 13]. LongReD [3] protects short-text performance \emph{during} context extension by using the earlier model as a teacher.
+
+The closest studies also repair a model \emph{after} training. ACT [14] recovers forgotten abilities by transferring channels chosen from their activations, followed by light fine-tuning. QK-Restore [15] works in the opposite direction to ours: it restores query and key matrices from an earlier checkpoint to regain long-range recall lost in reasoning training. Spectral repair [4] filters the weight update and, as we do, measures recovery separately from retention. We choose individual feed-forward units with a small search, use no further weight training, and compare the choice with random units matched by layer and size of weight change.
+
+We measure \emph{recovery} on the problems only the earlier model solved, \emph{retention} on those only the final model solved, and performance on tasks that require long inputs.
+
+The choice of what to copy matters. At both model sizes, selected units recover more accuracy than random units drawn from the same layers with similar weight changes. At 1.4B, five searches solve between 767 and 806 GSM8K problems, close to the earlier model's 783. At 2.7B, five solve between 950 and 968, against 969 for the earlier model on the same type of device. The edited models can still find a code in a 32,000-token input. The earlier models, built for 8,192 tokens, score zero there. The exchange remains, however. The edits recover about two thirds of the problems only the earlier model solved and keep about half of those only the final model solved.
+
+\section{Selective weight restoration}
+We start with the final checkpoint and use the earlier one as a source of replacement weights. A feed-forward unit reads the current representation of a token and contributes a vector to the layer's output. Each unit in Olmicro has three weight vectors. We can replace all three with the vectors at the same position in the earlier checkpoint. We call this operation a \emph{graft}. The final model keeps its attention and normalization weights.
+
+\textbf{Unit selection.} During the search, we evaluate both versions of each candidate unit on the same input. A temporary switch controls how much each version contributes. For example, a switch set to 0.8 gives the earlier unit 80\% of the contribution and the final unit 20\%. We adjust only these switches. After the search we copy the earlier weights for the top fifth of units across the first four feed-forward layers and leave the rest unchanged. We then discard the switches. The resulting model uses one version of each unit.
+
+\textbf{Math objective.} We give each model the same math problem and the same worked solution up to the next token. Suppose the next token is ``4.'' We can reward the edited model for predicting 4, or ask it to match the earlier model's probabilities for \emph{all} possible next tokens. Both methods see exactly the same text. They differ in what counts as a good prediction.
+
+Our main search uses the second rule. Kullback--Leibler (KL) divergence measures how far the edited model's distribution is from the earlier model's. The first rule is our \emph{reference-token} control. It uses cross-entropy to reward the model for predicting the next token in the worked solution, sometimes called a gold trace. We compare the two in Section 4.
+
+\textbf{Retrieval penalty.} On a separate set of long prompts we ask the model to find a six-digit code associated with a named vault. Three other vaults have different codes. This is the \emph{passkey retrieval} task. We add a cost, or penalty, if the edited model's predictions on these prompts drift from the \emph{final} model's. The two parts of the search therefore have different teachers:
+\inset{\centering$\displaystyle 
+\underbrace{D_{\mathrm{KL}}(p_{\mathrm{earlier}}\Vert p_{\mathrm{edit}})}_{\text{worked math solutions}}
+\quad+\quad 0.5\,
+\underbrace{D_{\mathrm{KL}}(p_{\mathrm{final}}\Vert p_{\mathrm{edit}})}_{\text{passkey prompts}} .
+$}
+We average each term over its prediction positions. We use 30 training problems and three 4,000-token passkey prompts per search. The penalty never sees the 32,000- or 62,000-token evaluation prompts.
+
+\section{Benchmark accuracy, recovery and retention}
+Earlier experiments, which included GSM8K test questions, led us to the first four layers. We therefore treat GSM8K as a development benchmark. TabMWP, introduced below, is the cleaner test because we fixed the edits before scoring it. We chose one fifth as a common budget for comparing selection rules.
+
+We first compare the learned list of units with a random list of the same length. A simple random draw might favor different layers or copy units whose weights barely changed during training. To control for this, we sort units by the size of their weight change and divide them into ten equal groups. Within each layer and group, we draw exactly as many units as the learned list contains. We repeat the draw with different random seeds. The selected and random sets then account for almost the same share of the total squared weight change, about 20\% in each case.
+
+\begin{table}[!tb]\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+\textrm{\textbf{Model and test}} & \textrm{\textbf{Earlier}} & \textrm{\textbf{Final}} & \textrm{\textbf{Random}} & \textrm{\textbf{Selected}} & \textrm{\textbf{Gain [95\% interval]}}\\\midrule
+1.4B GSM8K & 59.36 & 49.66 & 51.06 & 59.74 & $+8.68$ [6.63, 10.78]\\
+2.7B GSM8K & 73.47 & 68.16 & 68.34 & 73.05 & $+4.71$ [2.55, 6.91]\\
+1.4B TabMWP & 60.50 & 53.50 & 54.83 & 61.20 & $+6.38$ [4.25, 8.45]\\
+2.7B TabMWP & 74.40 & 64.90 & 65.40 & 71.70 & $+6.30$ [4.03, 8.58]\\\bottomrule
+\end{tabular*}
+\rmfamily\caption{Accuracy (\%) with matched random controls. Gain is the mean of two selected edits minus the mean of ten matched random edits on GSM8K or four on TabMWP, in percentage points. Intervals resample questions, not searches. All scores within a row come from the same type of device.}
+\end{table}
+
+At both Olmicro sizes, selected edits scored higher on average than matched random edits (Table 1). We later ran three more searches at each size (Section 4). All five selected edits beat every matched random edit on both tests and at both sizes, although the random edits were matched to the first two searches only. Across the five, the difference from the earlier checkpoint was $-0.50$ points [$-2.49$, 1.47] on GSM8K and $+0.30$ [$-1.58$, 2.18] on TabMWP at 1.4B. At 2.7B it was $-0.91$ [$-2.84$, 1.02] on GSM8K, but $-2.50$ [$-4.58$, $-0.42$] on TabMWP, where recovery was only partial. An interval that includes zero does not show that two models are equivalent, and similar scores can hide different answers.
+
+To separate recovery from retention, we group questions by which unedited checkpoints solved them. On the 234 problems that only the earlier 1.4B model solved, the two selected edits recovered 156 and 168 answers, versus 55.6 on average for matched random edits. On the 106 problems only the final model solved, the edits kept just 48 and 55. Matched random edits kept 79.6 on average (Figure 1). Some loss should be expected, because the search asks the edit to imitate the earlier model on math. Section 4 shows that rules without this goal lose final-only answers as well.
+
+\begin{figure}[!tb]\centering
+\includegraphics[width=\linewidth]{recovery.pdf}
+\caption{Accuracy within each question group at 1.4B. Rows identify which unedited checkpoints solved the questions. Each marker shows mean accuracy across edits. From top to bottom, the groups contain 234, 106, 549 and 430 questions for GSM8K and 127, 57, 478 and 338 for TabMWP. On both tests, selected edits recovered more earlier-only answers but retained fewer final-only answers than matched random edits.}
+\end{figure}
+
+The edits also solved problems that neither checkpoint had solved. In the 2.7B example from the opening, the edit lost 50 answers both checkpoints got right and 45 that only the earlier one got right. It made up for them by solving 51 that only the final model had solved and 44 that neither checkpoint had solved. Equal accuracy was the result of these changes cancelling out. A correct final number does not tell us whether the model used the same reasoning.
+
+The pattern held at 2.7B. On GSM8K, the five edits regained 119.6 of 172 earlier-only answers on average and kept 45.2 of 102 final-only ones. Random edits regained 29.3 and kept 87.9.
+
+\textbf{Transfer to TabMWP.} We took the two selected edits at each size to TabMWP [8], where the model must read a table to solve a word problem. We froze the edits and the sampling rule before scoring 1,000 numeric questions. No table examples went into the search. The advantage over matched random copying persisted (Table 1). At 1.4B the first edit and the earlier model each solved 605 questions, but each solved 58 that the other missed. At 2.7B the two edits regained 94 and 92 of the 149 questions only the earlier model solved. They kept 25 and 27 of the 54 only the final model solved, against 41.5 for matched random edits.
+
+The difference from the final model varied across math tasks. At 1.4B, on 1,000 SVAMP word problems [6], where the earlier model led the final one by 72.1\% to 65.6\%, the selected edits gained 5.00 points over the final model [2.40, 7.65]. On 500 generated arithmetic problems there was little to recover: the earlier model solved 386 and the final one 388. The edits changed that score by $-1.70$ points [$-3.70$, 0.30].
+
+\section{Alternative edits and search variability}
+\textbf{Simpler rules.} A learned search is only worthwhile if easier choices do worse. Table 2 compares it at 1.4B with units whose weights or activations changed the most, units with the highest activation, all units in the four layers, and an equal average of the two complete checkpoints. The five searches solved 776 problems on average, more than any of these.
+
+\begin{table}[!tb]\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+\textrm{\textbf{Edit to the final 1.4B model}} & \textrm{\textbf{Correct}} & \textrm{\textbf{Earlier-only regained}} & \textrm{\textbf{Final-only kept}}\\
+ & of 1,319 & of 234 & of 106\\\midrule
+Matched random units (mean of 10) & 673.5 & 55.6 & 79.6\\
+Largest weight change & 686 & 56 & 84\\
+Largest activation change & 691 & 94 & 64\\
+Highest activation & 696 & 89 & 64\\
+Layer-wise interpolation & 713 & 104 & 60\\
+Reference-token search, tuned & 724 & 113 & 67\\
+All units in the four layers & 726 & 109 & 61\\
+Average of both checkpoints & 755 & 142 & 45\\
+Selected units (mean of 5) & 776.4 & 158.8 & 48.6\\\bottomrule
+\end{tabular*}
+\rmfamily\caption{Restoration rules on GSM8K. The unedited final model solves 655 problems, none of the earlier-only group and all 106 of the final-only group. The first four rules copy one fifth of the units in the first four layers, as the two searches do.}
+\end{table}
+
+The checkpoint average came closest. Its GSM8K score was 1.62 points below the five-search mean, with an interval that includes zero [$-0.35$, 3.64]. It also needs no search, so we tested it further.
+
+\begin{table}[!tb]\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{\textrm{\textbf{1.4B}}} & \multicolumn{4}{c}{\textrm{\textbf{2.7B}}}\\
+ & \multicolumn{2}{c}{Math} & \multicolumn{2}{c}{Passkeys} & \multicolumn{2}{c}{Math} & \multicolumn{2}{c}{Passkeys}\\
+\textrm{\textbf{Earlier share}} & GSM & Tab & 32k & 62k & GSM & Tab & 32k & 62k\\\midrule
+0\% (final) & 50.3 & 53.4 & 85.0 & 69.0 & 68.2 & 64.9 & 100.0 & 98.0\\
+10\% & 52.1 & 55.0 & 86.0 & 53.0 & 68.0 & 68.5 & 100.0 & 42.0\\
+25\% & 55.1 & 56.9 & 73.0 & 16.0 & 69.9 & 69.5 & 100.0 & 0.0\\
+40\% & 56.1 & 58.5 & 50.0 & 0.0 & 72.9 & 72.8 & 68.0 & 0.0\\
+50\% & 57.2 & 58.1 & 37.0 & 0.0 & 71.3 & 73.2 & 18.0 & 0.0\\\midrule
+Selected units & 58.8 & 60.7 & 87.6 & 65.6 & 72.6 & 71.9 & 99.2 & 79.6\\\bottomrule
+\end{tabular*}
+\rmfamily\caption{Mixing whole checkpoints against selecting units (mean of five searches). Scores are percentages on GSM8K (GSM), TabMWP (Tab) and passkeys in math text, all measured on an A100.}
+\end{table}
+
+\textbf{Mixing whole checkpoints.} We mixed every weight in the two models, giving the earlier one a share of 10, 25, 40 or 50\% (Table 3). No mix matched the selected edits on both math and code retrieval. At 2.7B, the 40\% and 50\% mixes scored about as well as the edits on math, but they lost codes at 32,000 tokens and found none at 62,000. The 10\% mixes kept retrieval at 32,000 tokens. They scored 6.7 points below the edits on GSM8K at 1.4B [4.4, 9.0] and 4.5 below at 2.7B [2.4, 6.8], and found fewer codes at 62,000 tokens.
+
+The mixes were not worse on every test. At 1.4B, the 10\% and 25\% mixes tracked variables better than the edits in 32,000 tokens of math text, by 7.4 points [3.6, 11.4] and 7.2 [1.8, 12.6]. If only math mattered, a mix would be a strong and simpler choice, especially at 2.7B. The case for selecting units is that they recover math while still finding codes in long inputs.
+
+Every rule in Table 2 regained some earlier-only answers and lost some final-only ones, whatever its goal. The exchange is therefore not specific to our search.
+
+\textbf{How much to copy.} At 1.4B, copying more units helped up to a point. In a separate sweep, selected edits averaged 56.0\% with a tenth of the units, 59.4\% with a fifth and 60.9\% with half. Copying all of them gave 55.0\%.
+
+\textbf{Layer-wise interpolation.} At 1.4B we also learned one mixing weight for each layer's whole feed-forward block, with the same examples, objective and training schedule. Both runs put about 98\% of the weight on the earlier checkpoint, close to copying every unit.
+
+\textbf{Reference-token supervision.} With the main search's settings, this control solved 655 GSM8K test problems, the same number as the unedited final model. Choosing its learning rate and step count on 256 separate training questions raised that to 724. It still trailed the probability-matching search with the same seed and examples by 3.49 points [0.83, 6.07]. We tuned only the control and used one seed, so the size of this gap remains provisional.
+
+\textbf{Search variability.} At 1.4B the two original searches solved 770 and 806 problems. Three more, each with a different seed and a fresh set of 30 problems, solved 767, 772 and 767. The second is the best of the five, so the mean of the first two flatters the method slightly. With all five, the gain over the same random edits is 7.80 points [5.86, 9.79] rather than 8.68. On TabMWP the five-search gain is 5.97 [3.95, 7.97]. At 2.7B the three added searches solved 953, 955 and 950 problems, after 968 and 959 for the first two. The five-search gains there are 4.22 points [2.11, 6.33] on GSM8K and 6.50 [4.30, 8.72] on TabMWP. Seeds and examples changed together, so their effects cannot be separated.
+
+\section{Retention on long-context tasks}
+The penalty targets code retrieval. Does it also protect performance on another task that requires a long input? Suppose a document says that \textrm{A = 42}. Several paragraphs later it says \textrm{B = A}, then later still \textrm{C = B}. Asked which variables have value 42, the model should list A, B and C. Our \emph{variable tracking} test uses five names. We score the fraction the model lists on its first line.
+
+We begin with 1.4B. We repeated the two original searches without the retrieval penalty and then tested the four resulting models on the same prompts. With 32,000 tokens of math problems as surrounding text, adding the penalty raised passkey accuracy from 80.5\% to 86.5\%. Yet tracking recall fell from 54.1\% to 47.8\%. The paired changes were $+6.0$ points [1.0, 11.5] and $-6.3$ [$-10.5$, $-2.3$], respectively. The unedited final model scored 85.0\% and 54.8\%, respectively (Figure 2). Both searches moved in the same direction on each task. Wrong names do not explain the loss: at least 97\% of the names each model listed were correct.
+
+\begin{figure}[!tb]\centering
+\includegraphics[width=\linewidth]{penalty.pdf}
+\caption{Effect of adding the passkey penalty at 1.4B. Squares show the mean change across two search recipes on 100 paired prompts; bars show 95\% intervals. Positive values favor the penalty. Prompts contain 32k or 62k tokens of GSM8K (Math) or WikiText-2 (Wiki) text [7].}
+\end{figure}
+
+At 62,000 tokens of math text, the final model scored 69.0\% on passkeys and 49.2\% on tracking. The earlier checkpoint scored zero on both tasks at both lengths, which lie far beyond the 8,192 tokens it was configured for. At this length the penalty again reduced tracking recall, by 8.70 points [4.90, 12.80], while its effect on passkeys was uncertain ($+4.0$ [$-2.5$, 11.0]). With WikiText as filler, both tracking intervals included zero (Figure 2). The three additional edits, all searched with the penalty, also tracked less well than the final model in math text, by 7.4 points [2.9, 12.1] at 32k and 5.7 [1.9, 9.7] at 62k. 
+
+\begin{table}[!tb]\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{\textrm{\textbf{Passkey accuracy}}} & \multicolumn{2}{c}{\textrm{\textbf{Tracking recall}}}\\
+\textrm{\textbf{2.7B model}} & 32k & 62k & 32k & 62k\\\midrule
+Final & 100.0 & 98.0 & 67.4 & 58.8\\
+Earlier & 0.0 & 0.0 & 0.0 & 0.0\\
+Average of both checkpoints & 18.0 & 0.0 & 0.8 & 0.0\\
+Matched random units (mean of 2) & 100.0 & 60.5 & 67.3 & 48.6\\
+Selected units (mean of 5) & 99.2 & 79.6 & 65.0 & 50.7\\\midrule
+First two searches, with penalty & 99.5 & 81.5 & 65.7 & 47.4\\
+First two searches, without penalty & 100.0 & 86.5 & 68.8 & 54.8\\\bottomrule
+\end{tabular*}
+\rmfamily\caption{Long-input scores (\%) at 2.7B in math text, on the same 100 prompts per column as at 1.4B.}
+\end{table}
+
+\textbf{The larger model.} At 2.7B the edits kept nearly all code retrieval at 32,000 tokens but not at 62,000 (Table 4). In the longer math text the five edits found 79.6\% of codes, 18.4 points fewer than the final model [12.2, 25.2]. They still did better than matched random edits, by 19.1 points [12.6, 26.1]. In WikiText every selected and random edit found every code at both lengths.
+
+Here the penalty did not protect even its own target. At 62,000 tokens of math text it lowered passkey accuracy by 5.0 points [1.5, 9.0] and tracking recall by 7.4 [3.6, 11.4]. At 32,000 tokens passkey scores were near their ceiling, and the tracking change was $-3.1$ points [$-7.0$, 0.7]. The penalty used 4,000-token prompts, which may be too short to stand in for much longer ones.
+
+\section{Discussion and limitations}
+\inset{The same trade-off appeared on GSM8K and TabMWP at both model sizes. Compared with matched random edits, the selected edits recovered more answers unique to the earlier checkpoint but retained fewer answers unique to the final checkpoint. In 62,000-token math passages, a penalty meant to protect long-input skills reduced tracking recall at both sizes.}
+
+Our evidence concerns one model family. We used GSM8K test questions during development, including to choose the layers, so its scores may be optimistic. Changing the training stage changed more than input length. We cannot attribute the original score drop to context length alone. Neither the math scores nor the synthetic long-input tasks establish that particular neurons store a skill. We ran five searches at each size but only two without the penalty, and one tuned reference-token control. We mixed checkpoints with one share for all weights, and other schemes may do better. These mixing ratios were fixed in advance, whereas our edits were learned. The simpler unit-selection rules, SVAMP and arithmetic were tested only at 1.4B. Our intervals describe variation across questions, not across searches, and are not adjusted for the number of comparisons.
+
+For other training stages, we suggest reporting gains and losses on the same questions separately, then testing the behavior the later stage was intended to improve. Whether selective restoration behaves similarly after other forms of training remains open.
+\section*{Appendix: Experimental details}
+{\normalsize
+\textbf{Models and search.} We use the Olmicro base models [1]. The earlier and final revision prefixes are \textrm{dc788ee33054} and \textrm{fa0993b51e6b} at 1.4B, and \textrm{1f1aaa52c5ec} and \textrm{7a7826f1f953} at 2.7B. A unit consists of one gate row, one up-projection row and the corresponding down-projection column. The edit replaces 8,192 of 40,960 candidate units at 1.4B and 9,830 of 49,152 at 2.7B. We use a sigmoid switch with initial logit $-2$, Adam for 40 steps at rate 0.25, four math problems per step and one of three rotating passkeys (seed 99, target halfway through the prompt, final 64 prediction positions). The two original searches use GSM8K training indices 0--29 and 30--59 with seeds 42 and 7. The three additional searches at each size start at 60, 90 and 120 with seeds 19, 83 and 137. The original 2.7B searches ran on an L4 and the later ones on an A100, where a repeat of the first search chose 95\% of the same units.
+
+\textbf{Controls.} The matching variable is the Euclidean norm of the change in the three weight vectors. Uniform sampling without replacement within each layer and global decile uses seeds 101--110 at 1.4B, 201--210 at 2.7B, and the first four of each set on TabMWP. The 2.7B long-input tests use 201 and 202. Odd seeds match the first search, even seeds the second; none were drawn for the three additional searches. The reference-token control minimizes cross-entropy with seed 42 and the same retrieval penalty. On GSM8K training indices 2500--2755 we compared 40 steps at rates 0.01, 0.05, 0.1, 0.25 and 1.0, and 80 steps at 0.05 and 0.25. The winning rate was 0.01 for 40 steps. We expanded this sweep after seeing earlier results. In Table 2, activation is the mean absolute input to the down-projection over the first 30 worked training examples. The sweep over the number of units used reruns of the two original searches, whose top fifths share about 98\% of their units with the originals.
+
+\textbf{Evaluation.} We decode greedily with vLLM 0.25.1, bfloat16 and no prefix cache. For GSM8K and TabMWP we use eight worked demonstrations, a 320-token generation limit and the last explicit numeric answer, falling back to the last number. Requiring an explicit answer gives a TabMWP gain of 7.08 points at 1.4B and 3.80 [1.35, 6.25] at 2.7B. We sort TabMWP test IDs by SHA-256 of \mbox{olmicro2026:} followed by the ID, keep numeric free responses with table and question totaling at most 750 characters, skip repeated stripped tables and take 1,000. This is a subset, not a full-test score. SVAMP pools 700 train and 300 test problems; the test-only gain is 4.17 points [0.00, 8.50]. SVAMP and arithmetic use the first explicit answer.
+
+\textbf{Devices and uncertainty.} The 1.4B math tests use an L4 and the 2.7B ones an A100, with two exceptions: Table 3 uses an A100 throughout, and the opening 2.7B example was measured on the L4. The earlier 1.4B model's 32k long-input scores also come from the L4. The final 2.7B model changed correctness on 31 questions across devices. We therefore compare edits within device. Other long-input scores use an A100, five passkey depths with 20 trials each and 100 tracking prompts per setting. We score the first six-digit prediction within 16 tokens and first-line name recall within 64 tokens, without penalizing extra names. Intervals use 10,000 paired item resamples (seed 2026), averaging edits within each item before differencing. They are percentile intervals.
+
+\textbf{Code and data.} Code, copied-unit lists and per-question results are at \url{https://github.com/Atharva2099/olmicro-capability-restoration}.
+}
+\section*{References}
+\small\raggedright\setlength{\parskip}{2pt}\linespread{1}\selectfont
+\newcommand{\refitem}[1]{\par\hangindent=2.5em\noindent\makebox[2.5em][l]{[#1]}}
+\refitem{1}Samaga et al. \href{https://allenai.org/papers/olmicro}{{Olmicro: Scaling Down to Accelerate the Science of Language Models}}. Allen Institute for AI technical report, 2026.
+
+\refitem{2}Panigrahi et al. \href{https://proceedings.mlr.press/v202/panigrahi23a.html}{{Task-Specific Skill Localization in Fine-tuned Language Models}}. ICML, 2023.
+
+\refitem{3}Dong et al. \href{https://aclanthology.org/2025.acl-long.524/}{{LongReD: Mitigating Short-Text Degradation of Long-Context Large Language Models via Restoration Distillation}}. ACL, 2025.
+
+\refitem{4}Abro and Tahir. \href{https://arxiv.org/abs/2605.20296}{{Spectral Unforgetting: Post-Hoc Recovery of Damaged Capabilities Without Retraining}}. arXiv:2605.20296, 2026.
+
+\refitem{5}Cobbe et al. \href{https://arxiv.org/abs/2110.14168}{{Training Verifiers to Solve Math Word Problems}}. 2021.
+
+\refitem{6}Patel et al. \href{https://aclanthology.org/2021.naacl-main.168/}{{Are NLP Models really able to Solve Simple Math Word Problems?}} NAACL, 2021.
+
+\refitem{7}Merity et al. \href{https://arxiv.org/abs/1609.07843}{{Pointer Sentinel Mixture Models}}. ICLR, 2017.
+
+\refitem{8}Lu et al. \href{https://arxiv.org/abs/2209.14610}{{Dynamic Prompt Learning via Policy Gradient for Semi-structured Mathematical Reasoning}}. ICLR, 2023.
+
+\refitem{9}Christ et al. \href{https://aclanthology.org/2025.acl-long.1209/}{{Math Neurosurgery: Isolating Language Models' Math Reasoning Abilities Using Only Forward Passes}}. ACL, 2025.
+
+\refitem{10}Gu et al. \href{https://aclanthology.org/2025.findings-acl.471/}{{NeuronMerge: Merging Models via Functional Neuron Groups}}. ACL Findings, 2025.
+
+\refitem{11}Yan et al. \href{https://arxiv.org/abs/2011.09161}{{Positive-Congruent Training: Towards Regression-Free Model Updates}}. CVPR, 2021.
+
+\refitem{12}Schumann et al. \href{https://aclanthology.org/2024.eacl-long.174/}{{Backward Compatibility During Data Updates by Weight Interpolation}}. EACL, 2024.
+
+\refitem{13}Wortsman et al. \href{https://arxiv.org/abs/2109.01903}{{Robust Fine-Tuning of Zero-Shot Models}}. CVPR, 2022.
+
+\refitem{14}Jin et al. \href{https://arxiv.org/abs/2601.09398}{{Ability Transfer and Recovery via Modularized Parameters Localization}}. arXiv:2601.09398, 2026.
+
+\refitem{15}Zhou et al. \href{https://aclanthology.org/2026.emnlp-main.816/}{{Attention Amnesia in Hybrid LLMs: When CoT Fine-Tuning Breaks Long-Range Recall, and How to Fix It}}. EMNLP, 2026.
+\end{document}

@@ -1,0 +1,31 @@
+{
+ "frozen_utc": "2026-12-22T23:02:25.148Z",
+ "question": "Does the selected-versus-matched-random advantage at 2.7B transfer to TabMWP?",
+ "items": "same frozen 1,000 TabMWP questions as 1.4B (tab.json); selection rule unchanged",
+ "conditions": {
+  "tab": [
+   "final",
+   "s2 (earlier)",
+   "bigA",
+   "bigB",
+   "big201",
+   "big202",
+   "big203",
+   "big204"
+  ],
+  "gsm": [
+   "s2 (earlier), to replace the cross-device value in Table 1"
+  ]
+ },
+ "primary": "mean(bigA,bigB) minus mean(big201..big204), accuracy in points, 10,000 paired question resamples, seed 2026, percentile 95% interval",
+ "secondary": [
+  "edits minus final",
+  "edits minus earlier",
+  "recovery on earlier-only and retention on final-only questions",
+  "explicit-answer-only scoring",
+  "GSM8K edits (job 57952) minus earlier"
+ ],
+ "decoding": "unchanged: 8-shot GSM8K demonstrations, greedy, 320 tokens, bf16, vLLM, last explicit answer then last number",
+ "rules": "All conditions reported whatever the result. No added seeds or reruns for effect. No comparison across devices.",
+ "cannot_show": "variation across searches; other model families; reasoning quality"
+}

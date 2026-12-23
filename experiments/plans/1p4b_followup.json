@@ -1,0 +1,14 @@
+{
+  "timestamp": "2026-12-22T17:39:38Z",
+  "tabUrl": "https://raw.githubusercontent.com/lupantech/PromptPG/5a1a52214521590b075f545b76a4f5ce666345e3/data/tabmwp/problems_test.json",
+  "source": "Dec 18 pinned cache; masks 2026-12-18 and 22",
+  "suites": {
+    "transfer": "tinytab:final tab:final tab:s2 tab:A tab:B tab:R101 tab:R102 tab:R103 tab:R104 tab:C tab:D tab:E tab:mixA tab:mixB tab:noA tab:noB",
+    "gold": "tinyval:lr05 val:lr01 val:lr05 val:lr10 val:lr25 val:lr1 val:lr05x val:lr25x tab:winner test:winner",
+    "big": "tinybig:big201 big:final big:big201 big:big202 big:big203 big:big204 big:big205 big:big206 big:big207 big:big208 big:big209 big:big210",
+    "ctx1": "tinylong:s2 long:s2 shortctx:C shortctx:D shortctx:E",
+    "ctx2": "shortctx:noA shortctx:noB farctx:C farctx:D",
+    "ctx3": "farctx:E farctx:noA farctx:noB"
+  },
+  "design": "TabMWP 1000 sha256 ordered free numeric distinct tables <=750 characters table plus question; unchanged 8-shot,320,greedy,last phrase then last number; primary originals AB vs 4 matched random. Secondary: CDE, mix, no-guard, gold. 27b GSM8K 1319 10 matched random (201-210 inverse rank deciles x layer). Gold 42 train[:30], maximize greedy train[2500:2756] tie listed order 0.01/.05/.10/.25/1 40 steps then .05/.25 80, evaluate winner. 100 paired per block on historical exact prompt hashes (4 blocks x 2 lengths for each of CDE/noAB, S2 at 62k). vt/existing/32000 recall first line and passkey; 10k question paired bootstrap seed 2026, fixed masks. No stopping for effect. Conditional uncertainty. 1 L4 Spot up to 3h per session $0.423016/h reference; estimated 10-14h. Slurm N/A. Resume per file; OOM and eviction risk. data: idx gold pred rule gen finish toks ok config timing; long: target prompt_sha trial depth finish gen pred or frac,full text fields. No evidence of absence of pretraining contamination."
+}
