@@ -65,3 +65,5 @@ uv run --no-project --with numpy python reproduce.py
 | [`figures/`](figures) | The charts on this page and the script that draws them |
 
 Built on [Olmicro](https://github.com/allenai/olmicro) from the Allen Institute for AI. Related work is cited in the paper.
+
+Code and results are under the [MIT license](LICENSE). The paper and the TeX Gyre Heros fonts in `paper/` are not covered by it.
